@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+dataset/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+*.log
