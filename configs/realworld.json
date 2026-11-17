@@ -1,0 +1,41 @@
+{
+  "dataset_cfg": {
+    "seq_len": 150,
+    "dimension": 63,
+    "node_dim": 9,
+    "node_num": 7,
+    "activity_label_size": 8,
+    "user_label_size": 13
+  },
+  "dataset_version": "50_150",
+  "test_user": [
+    0,
+    1
+  ],
+  "embed_dim": 128,
+  "depth": 5,
+  "num_heads": 2,
+  "mlp_ratio": 1,
+  "decoder_embed_dim": 64,
+  "decoder_depth": 1,
+  "decoder_num_heads": 1,
+  "mask_ratio": 0.75,
+  "pretrain_spatial_mask_max": 6,
+  "temporal_span_ratio": 0.35,
+  "epoch": 100,
+  "pre_batch_size": 256,
+  "pre_grad_clip": 1.0,
+  "pre_lr": 0.005,
+  "pretrain_patience": 8,
+  "pretrain_eval_interval": 10,
+  "pre_optimizer": "Adam",
+  "pre_weight_decay": 0.0,
+  "spatial_weight": 0.5,
+  "consistency_weight": 0.1,
+  "variance_weight": 0.0,
+  "mamba_d_state": 16,
+  "mamba_d_conv": 4,
+  "mamba_expand": 2,
+  "mamba_local_scale": 0.5,
+  "attention_epsilon": 1e-08
+}
