@@ -15,8 +15,11 @@ def split_indices(window_count, seed):
 
 def load_subjects(cfg, subjects):
     data_cfg = cfg['dataset_cfg']
-    dataset = cfg['dataset']
-    folder = Path(cfg['data_root']) / dataset / f"{dataset}_{cfg['dataset_version']}"
+    if "subject_dir" in cfg:
+        folder = Path(cfg["subject_dir"])
+    else:
+        dataset = cfg['dataset']
+        folder = Path(cfg['data_root']) / dataset / f"{dataset}_{cfg['dataset_version']}"
     inputs, labels = [], []
     for subject in subjects:
         windows = np.load(folder / f'sub_{subject}_data.npy').astype(np.float32)

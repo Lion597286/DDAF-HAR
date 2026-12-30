@@ -7,14 +7,17 @@ from pathlib import Path
 import torch
 
 from config import ExperimentConfig
-from data import build_loader, load_opportunity, resolve_data_dir, set_seed
-from model import build_classification_model, build_pretrain_model
+from configuration import load_config
+from data import load_test_split, load_training_split
+from randomness import seed_all
+from torch.utils.data import DataLoader, TensorDataset
 from trainer import ExperimentTrainer, get_device
 
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-dir", type=str, default=None)
+    parser.add_argument("--data-dir", type=Path, default=Path("dataset/opp/opp_30_60"),
+                        help="Directory containing sub_<index>_data.npy and sub_<index>_label.npy")
     parser.add_argument("--output-dir", type=str, default=None)
     parser.add_argument("--gpu", type=str, default=None)
     parser.add_argument("--seed", type=int, default=1)
@@ -48,17 +51,30 @@ def create_output_dir(explicit_path=None):
     return output_dir
 
 
-def limit_for_smoke_test(data):
-    data["train_data"] = data["train_data"][:128]
-    data["train_labels"] = data["train_labels"][:128]
-    data["valid_data"] = data["valid_data"][:64]
-    data["valid_labels"] = data["valid_labels"][:64]
-    data["test_data"] = data["test_data"][:64]
-    data["test_labels"] = data["test_labels"][:64]
+def opportunity_loaders(config, data_dir, smoke_test=False):
+    cfg = load_config("opp", config.seed, data_dir)
+    cfg["subject_dir"] = data_dir
+    cfg["test_user"] = list(config.test_users)
+    cfg["dataset_cfg"]["user_label_size"] = config.user_count
+    train, valid = load_training_split(cfg)
+    test = load_test_split(cfg)
+
+    def make_loader(split, limit, shuffle=False):
+        inputs, labels = split
+        if smoke_test:
+            inputs, labels = inputs[:limit], labels[:limit]
+        return DataLoader(
+            TensorDataset(inputs, labels), batch_size=config.batch_size,
+            shuffle=shuffle, num_workers=config.num_workers, pin_memory=torch.cuda.is_available(),
+        )
+
+    return make_loader(train, 128, shuffle=True), make_loader(valid, 64), make_loader(test, 64)
 
 
 def main():
     cli = parse_args()
+    from model import build_classification_model, build_pretrain_model
+
     config = ExperimentConfig(
         seed=cli.seed,
         batch_size=cli.batch_size,
@@ -73,45 +89,18 @@ def main():
         config.pretrain_eval_interval = 1
         config.pretrain_patience = 1
         config.finetune_patience = 1
-    set_seed(config.seed)
-    data_dir = resolve_data_dir(cli.data_dir)
+    seed_all(config.seed)
+    data_dir = cli.data_dir.expanduser().resolve()
+    train_loader, valid_loader, test_loader = opportunity_loaders(config, data_dir, cli.smoke_test)
     output_dir = create_output_dir(cli.output_dir)
-    data = load_opportunity(data_dir, config.test_users, config.user_count)
-    if cli.smoke_test:
-        limit_for_smoke_test(data)
-    pin_memory = torch.cuda.is_available()
-    train_loader = build_loader(
-        data["train_data"],
-        data["train_labels"],
-        config.batch_size,
-        True,
-        config.num_workers,
-        pin_memory,
-    )
-    valid_loader = build_loader(
-        data["valid_data"],
-        data["valid_labels"],
-        config.batch_size,
-        False,
-        config.num_workers,
-        pin_memory,
-    )
-    test_loader = build_loader(
-        data["test_data"],
-        data["test_labels"],
-        config.batch_size,
-        False,
-        config.num_workers,
-        pin_memory,
-    )
     device = get_device(cli.gpu)
     trainer = ExperimentTrainer(config, device, output_dir)
     print(f"Device: {device}")
     print(f"Data: {data_dir}")
     print(f"Output: {output_dir}")
     print(
-        f"Samples: train={len(data['train_data'])}, valid={len(data['valid_data'])}, "
-        f"test={len(data['test_data'])}"
+        f"Samples: train={len(train_loader.dataset)}, valid={len(valid_loader.dataset)}, "
+        f"test={len(test_loader.dataset)}"
     )
     pretrain_checkpoint = output_dir / "pretrain_model.pt"
     classifier_checkpoint = output_dir / "finetune_model.pt"

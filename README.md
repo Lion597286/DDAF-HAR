@@ -30,3 +30,12 @@ python run.py --dataset opp --seed 43 --data-root ../dataset
 
 Use seeds 42 through 46 for the five independent training runs. Each run prints test-set accuracy and Macro F1 as percentages. The first row gives the scores with all devices present. Each subsequent row averages the scores of all device subsets of that size. `run.train_model` returns the trained model in memory.
 
+## Legacy Opportunity entry point
+
+`run_opportunity.py` runs the separate pretraining and fine-tuning pipeline in `model.py` and `trainer.py`. Pass the directory containing the subject files directly. For a short run with reduced sample counts and one epoch per stage, use:
+
+```bash
+python run_opportunity.py --data-dir ../dataset/opp/opp_30_60 --smoke-test
+```
+
+The loader uses the same held-out subjects and fixed training/validation split seed as `run.py` for Opportunity. `--seed` controls training randomness. Use `run.py` for the multi-dataset experiments above.
